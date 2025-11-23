@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>百度地图标记点</title>
+    <script type="text/javascript" src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak=dCjUr4Y0ZWMW1qGJoREoOmckfuJeczVp"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        .top-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 20px;
+        }
+        #map_container {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+        #search_box {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        #search_input {
+            width: 200px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .marker-type-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .type-button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .type-button:hover {
+            opacity: 0.8;
+        }
+        #view-records {
+            margin-left: auto; /* 将按钮推到右边 */
+            padding: 8px 15px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #records-panel {
+            display: none;
+            position: fixed;
+            top: 60px;
+            right: 0;
+            width: 400px;
+            height: calc(100% - 60px);
+            background: white;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.1);
+            z-index: 1001;
+            overflow-y: auto;
+        }
+        #records-panel.active {
+            display: block;
+        }
+        .records-header {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .close-records {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #666;
+        }
+        #marker_list {
+            padding: 15px;
+        }
+        .filter-section {
+            padding: 15px 20px;
+            background: #fff;
+            border-bottom: 1px solid #eee;
+        }
+        .date-filter {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .date-input {
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .filter-button {
+            padding: 5px 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .filter-button:hover {
+            background: #45a049;
+        }
+        .marker-info {
+            margin: 15px 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border: 1px solid #eee;
+            transition: transform 0.2s;
+        }
+        .marker-info:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .marker-info.danger { border-left: 4px solid #ff4444; }
+        .marker-info.warning { border-left: 4px solid #ffbb33; }
+        .marker-info.safe { border-left: 4px solid #00C851; }
+        
+        .marker-info-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .marker-type-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: white;
+        }
+        .marker-type-badge.danger { background: #ff4444; }
+        .marker-type-badge.warning { background: #ffbb33; }
+        .marker-type-badge.safe { background: #00C851; }
+        
+        .marker-info-content {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 8px;
+            font-size: 14px;
+        }
+        .marker-info-label {
+            color: #666;
+            min-width: 60px;
+        }
+        /* 按钮样式 */
+        .danger { background: #ff4444; color: white; }
+        .warning { background: #ffbb33; color: white; }
+        .safe { background: #00C851; color: white; }
+        /* 添加备注相关样式 */
+        .marker-note {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #eee;
+        }
+        .note-input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-top: 5px;
+            resize: vertical;
+            min-height: 60px;
+        }
+        .note-button {
+            padding: 5px 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .note-button:hover {
+            background: #45a049;
+        }
+        .note-text {
+            color: #666;
+            font-style: italic;
+            margin-top: 5px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        /* 添加删除按钮样式 */
+        .delete-button {
+            padding: 5px 10px;
+            background: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .delete-button:hover {
+            background: #cc0000;
+        }
+        
+        .marker-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <div id="search_box">
+            <input type="text" id="search_input" placeholder="请输入地点">
+            <button id="search_button">搜索</button>
+        </div>
+        
+        <button id="load-gps" onclick="loadGPSFromOSS()">加载GPS数据</button>
+        <button id="view-records" onclick="toggleRecords()">查看记录</button>
+    </div>
+    
+    <div id="map_container"></div>
+    
+    <div id="records-panel">
+        <div class="records-header">
+            <h3 style="margin: 0">标记点记录</h3>
+            <button class="close-records" onclick="toggleRecords()">&times;</button>
+        </div>
+        <div class="filter-section">
+            <div class="date-filter">
+                <input type="datetime-local" id="start-date" class="date-input">
+                <span>至</span>
+                <input type="datetime-local" id="end-date" class="date-input">
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button class="filter-button" onclick="applyFilter()">筛选</button>
+                <button class="filter-button" onclick="resetFilter()">重置</button>
+            </div>
+        </div>
+        <div id="marker_list"></div>
+    </div>
+
+    <script>
+        // 创建地图实例
+        var map = new BMapGL.Map("map_container");
+        
+        // 创建点坐标（这里设置的是上海市中心）
+        var point = new BMapGL.Point(121.491, 31.233);
+        
+        // 初始化地图，设置中心点坐标和地图级别
+        map.centerAndZoom(point, 12);
+        
+        // 开启鼠标滚轮缩放
+        map.enableScrollWheelZoom(true);
+        
+        // 添加常用控件
+        map.addControl(new BMapGL.ScaleControl());
+        map.addControl(new BMapGL.ZoomControl({
+            // 将缩放控件放在右下角
+            anchor: BMAP_ANCHOR_BOTTOM_RIGHT,
+            offset: new BMapGL.Size(10, 50)
+        }));
+        
+        // 存储所有标记点信息的数组
+        var markers = [];
+        
+        // 当前选择的标记类型
+        var currentMarkerType = 'safe'; // 默认为安全
+        
+        // 设置标记类型
+        function setMarkerType(type) {
+            currentMarkerType = type;
+        }
+        
+        // 根据类型获取标记的图标
+        function getMarkerIcon(type) {
+            const iconSize = new BMapGL.Size(24, 24);
+            const svg = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+                    <circle cx="12" cy="12" r="10" fill="#ff0000"/>
+                </svg>
+            `;
+            
+            return new BMapGL.Icon(
+                'data:image/svg+xml;base64,' + btoa(svg),
+                iconSize
+            );
+        }
+        
+        // 修改点击事件处理
+        map.addEventListener('click', function(e) {
+            // 创建带有自定义图标的标记点
+            var marker = new BMapGL.Marker(
+                new BMapGL.Point(e.latlng.lng, e.latlng.lat),
+                {
+                    icon: getMarkerIcon(currentMarkerType)
+                }
+            );
+            map.addOverlay(marker);
+            
+            // 获取当前时间
+            var now = new Date();
+            var timeStr = now.toLocaleString();
+            
+            // 存储标记点信息
+            var markerInfo = {
+                time: timeStr,
+                lng: e.latlng.lng.toFixed(6),
+                lat: e.latlng.lat.toFixed(6),
+                type: currentMarkerType,
+                marker: marker,
+                note: '',
+                reminderTime: '' // 添加提醒时间字段
+            };
+            markers.push(markerInfo);
+            
+            // 保存到本地存储
+            saveMarkers();
+            
+            // 更新信息面板
+            updateMarkerList();
+            
+            // 为标记点添加点击事件（删除功能）
+            marker.addEventListener('click', function(e) {
+                // 阻止事件冒泡
+                e.domEvent.stopPropagation();
+                
+                // 找到对应的标记点索引
+                const index = markers.findIndex(item => item.marker === marker);
+                if (index !== -1) {
+                    deleteMarker(index);
+                }
+            });
+        });
+        
+        // 更新标记点列表显示
+        function updateMarkerList(markerList = markers) {
+            var listHtml = '';
+            markerList.forEach((info, index) => {
+                listHtml += `
+                    <div class="marker-info ${info.type}">
+                        <div class="marker-info-header">
+                            <strong>标记点 ${index + 1}</strong>
+                            <span class="marker-type-badge ${info.type}">${getTypeName(info.type)}</span>
+                        </div>
+                        <div class="marker-info-content">
+                            <span class="marker-info-label">时间：</span>
+                            <span>${formatDate(info.time)}</span>
+                            
+                            <span class="marker-info-label">经度：</span>
+                            <span>${info.lng}</span>
+                            
+                            <span class="marker-info-label">纬度：</span>
+                            <span>${info.lat}</span>
+                            
+                            <span class="marker-info-label">提醒时间：</span>
+                            <input type="datetime-local" 
+                                   id="reminder-${index}" 
+                                   class="date-input" 
+                                   value="${info.reminderTime || ''}"
+                                   onchange="setReminder(${index}, this.value)">
+                        </div>
+                        <div class="marker-note">
+                            <div class="marker-info-label">备注：</div>
+                            <textarea 
+                                id="note-${index}" 
+                                class="note-input" 
+                                placeholder="添加备注..."
+                            >${info.note || ''}</textarea>
+                            <div class="marker-actions">
+                                <button class="note-button" onclick="saveNote(${index})">保存备注</button>
+                                <button class="delete-button" onclick="deleteMarker(${index})">删除标记</button>
+                            </div>
+                            ${info.note ? `<div class="note-text">${info.note}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            // 添加记录数量显示
+            if (markerList.length !== markers.length) {
+                listHtml = `<div style="padding: 15px 20px; color: #666; background: #f8f9fa; border-bottom: 1px solid #eee;">
+                    显示 ${markerList.length}/${markers.length} 条记录
+                </div>` + listHtml;
+            }
+            
+            // 如果没有记录，显示提示信息
+            if (markerList.length === 0) {
+                listHtml = `
+                    <div style="padding: 20px; text-align: center; color: #666;">
+                        暂无标记点记录
+                    </div>
+                `;
+            }
+            
+            document.getElementById('marker_list').innerHTML = listHtml;
+        }
+        
+        // 获取类型中文名
+        function getTypeName(type) {
+            const types = {
+                'danger': '危险',
+                'warning': '注意',
+                'safe': '安全'
+            };
+            return types[type];
+        }
+        
+        // 保存标记点到本地存储
+        function saveMarkers() {
+            const markersData = markers.map(info => ({
+                time: info.time,
+                lng: info.lng,
+                lat: info.lat,
+                type: info.type,
+                note: info.note,
+                reminderTime: info.reminderTime // 保存提醒时间
+            }));
+            localStorage.setItem('mapMarkers', JSON.stringify(markersData));
+        }
+        
+        // 加载保存的标记点
+        function loadMarkers() {
+            const savedData = localStorage.getItem('mapMarkers');
+            if (savedData) {
+                const markersData = JSON.parse(savedData);
+                markersData.forEach(data => {
+                    const marker = new BMapGL.Marker(
+                        new BMapGL.Point(data.lng, data.lat),
+                        {
+                            icon: getMarkerIcon(data.type)
+                        }
+                    );
+                    map.addOverlay(marker);
+                    markers.push({
+                        ...data,
+                        marker: marker
+                    });
+                    
+                    // 为加载的标记点添加删除功能
+                    marker.addEventListener('click', function(e) {
+                        if (confirm('是否删除该标记点？')) {
+                            map.removeOverlay(marker);
+                            markers = markers.filter(item => item.marker !== marker);
+                            saveMarkers();
+                            updateMarkerList();
+                        }
+                    });
+                    
+                    // 如果有提醒时间，重新设置提醒
+                    if (data.reminderTime) {
+                        const reminderDate = new Date(data.reminderTime);
+                        if (reminderDate > new Date()) {
+                            setReminder(markers.length - 1, data.reminderTime);
+                        }
+                    }
+                });
+                updateMarkerList();
+            }
+        }
+        
+        // 页面加载时恢复保存的标记点
+        window.addEventListener('load', loadMarkers);
+
+        // 修改搜索功能
+        var localSearch = new BMapGL.LocalSearch(map, {
+            renderOptions: {
+                map: map,
+                autoViewport: false  // 关闭自动视野调整
+            },
+            onSearchComplete: function(results) {
+                if (results && results.getCurrentNumPois()) {
+                    // 获取第一个搜索结果
+                    var firstResult = results.getPoi(0);
+                    
+                    // 清除之前的搜索结果标记
+                    map.clearOverlays();
+                    
+                    // 重新添加所有已保存的标记点
+                    markers.forEach(info => {
+                        map.addOverlay(info.marker);
+                    });
+                    
+                    // 创建搜索结果的标记点（使用不同的图标）
+                    var searchMarker = new BMapGL.Marker(firstResult.point, {
+                        icon: new BMapGL.Icon(
+                            'https://api.map.baidu.com/images/marker_red_sprite.png',
+                            new BMapGL.Size(39, 25),
+                            {
+                                imageOffset: new BMapGL.Size(0, 0)
+                            }
+                        )
+                    });
+                    map.addOverlay(searchMarker);
+                    
+                    // 平滑地将地图中心移动到搜索结果位置
+                    map.panTo(firstResult.point);
+                    
+                    // 调整缩放级别以更好地显示位置（可以根据需要调整数值）
+                    map.setZoom(15);
+                    
+                    // 添加信息窗口
+                    var infoWindow = new BMapGL.InfoWindow(
+                        `<div style="padding: 10px;">
+                            <h4 style="margin: 0 0 5px 0;">${firstResult.title}</h4>
+                            <p style="margin: 0; color: #666;">${firstResult.address}</p>
+                        </div>`,
+                        {
+                            width: 250,
+                            height: 80,
+                            title: "搜索结果"
+                        }
+                    );
+                    
+                    // 点击标记时显示信息窗口
+                    searchMarker.addEventListener('click', function() {
+                        map.openInfoWindow(infoWindow, firstResult.point);
+                    });
+                    
+                    // 自动打开信息窗口
+                    map.openInfoWindow(infoWindow, firstResult.point);
+                } else {
+                    alert('未找到相关地点，请尝试其他关键词');
+                }
+            }
+        });
+
+        // 搜索按钮点击事件
+        document.getElementById('search_button').addEventListener('click', function() {
+            var keyword = document.getElementById('search_input').value;
+            if (keyword.trim() !== '') {
+                localSearch.search(keyword);
+            } else {
+                alert('请输入搜索关键词');
+            }
+        });
+
+        // 搜索框回车事件
+        document.getElementById('search_input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('search_button').click();
+            }
+        });
+
+        // 修改记录显示切换功能
+        function toggleRecords() {
+            const panel = document.getElementById('records-panel');
+            panel.classList.toggle('active');
+            if (panel.classList.contains('active')) {
+                if (!document.getElementById('start-date').value) {
+                    setDefaultDateRange();
+                }
+                updateMarkerList();
+            }
+        }
+
+        // 添加ESC键关闭记录面板
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.getElementById('records-panel').classList.remove('active');
+            }
+        });
+
+        // 添加筛选功能
+        function applyFilter() {
+            const startDate = new Date(document.getElementById('start-date').value);
+            const endDate = new Date(document.getElementById('end-date').value);
+            
+            // 如果没有选择日期，提示用户
+            if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+                alert('请选择开始和结束时间');
+                return;
+            }
+            
+            // 确保结束时间不早于开始时间
+            if (endDate < startDate) {
+                alert('结束时间不能早于开始时间');
+                return;
+            }
+            
+            // 筛选标记点
+            const filteredMarkers = markers.filter(marker => {
+                const markerDate = new Date(marker.time);
+                return markerDate >= startDate && markerDate <= endDate;
+            });
+            
+            // 更新显示
+            updateMarkerList(filteredMarkers);
+            
+            // 更新地图显示
+            markers.forEach(marker => {
+                const markerDate = new Date(marker.time);
+                if (markerDate >= startDate && markerDate <= endDate) {
+                    marker.marker.show();
+                } else {
+                    marker.marker.hide();
+                }
+            });
+        }
+        
+        // 重置筛选
+        function resetFilter() {
+            document.getElementById('start-date').value = '';
+            document.getElementById('end-date').value = '';
+            
+            // 显示所有标记点
+            markers.forEach(marker => marker.marker.show());
+            
+            // 更新列表显示所有记录
+            updateMarkerList(markers);
+        }
+        
+        // 设置默认的时间范围（当前时间前后12小时）
+        function setDefaultDateRange() {
+            const now = new Date();
+            const start = new Date(now);
+            start.setHours(now.getHours() - 12);
+            const end = new Date(now);
+            end.setHours(now.getHours() + 12);
+            
+            document.getElementById('start-date').value = start.toISOString().slice(0, 16);
+            document.getElementById('end-date').value = end.toISOString().slice(0, 16);
+        }
+
+        // 添加日期格式化函数
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        // 保存备注
+        function saveNote(index) {
+            const noteText = document.getElementById(`note-${index}`).value;
+            markers[index].note = noteText;
+            saveMarkers(); // 保存到本地存储
+            updateMarkerList();
+        }
+
+        // 删除标记点函数
+        function deleteMarker(index) {
+            if (confirm('确定要删除这个标记点吗？')) {
+                // 从地图上移除标记
+                map.removeOverlay(markers[index].marker);
+                
+                // 从数组中移除
+                markers.splice(index, 1);
+                
+                // 保存更新后的数据
+                saveMarkers();
+                
+                // 更新显示
+                updateMarkerList();
+            }
+        }
+
+        // 添加设置提醒的函数
+        function setReminder(index, reminderTime) {
+            markers[index].reminderTime = reminderTime;
+            saveMarkers();
+            
+            // 检查是否支持通知
+            if (!("Notification" in window)) {
+                alert("此浏览器不支持通知功能");
+                return;
+            }
+            
+            // 请求通知权限
+            if (Notification.permission !== "granted") {
+                Notification.requestPermission();
+            }
+            
+            // 设置提醒
+            const reminderDate = new Date(reminderTime);
+            const now = new Date();
+            
+            if (reminderDate > now) {
+                const timeoutId = setTimeout(() => {
+                    if (Notification.permission === "granted") {
+                        const notification = new Notification("地图标记提醒", {
+                            body: `标记点 ${index + 1} 的提醒：\n类型：${getTypeName(markers[index].type)}\n位置：${markers[index].lng}, ${markers[index].lat}\n${markers[index].note || ''}`,
+                            icon: "data:image/svg+xml;base64," + btoa(`
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+                                    <circle cx="12" cy="12" r="10" fill="${markers[index].type === 'danger' ? '#ff4444' : markers[index].type === 'warning' ? '#ffbb33' : '#00C851'}"/>
+                                </svg>
+                            `)
+                        });
+                        
+                        notification.onclick = function() {
+                            window.focus();
+                            map.panTo(markers[index].marker.getPosition());
+                            map.setZoom(15);
+                        };
+                    }
+                }, reminderDate - now);
+                
+                // 存储定时器ID（可选，用于清除提醒）
+                markers[index].timeoutId = timeoutId;
+            }
+        }
+
+        // 从OSS加载GPS数据
+        async function loadGPSFromOSS() {
+            try {
+                // 显示加载中提示
+                showLoading('正在加载GPS数据...');
+                
+                // 发送请求到后端获取GPS文件列表
+                console.log('正在获取GPS文件列表...');
+                const response = await fetch('http://47.115.225.254/app/api/list-gps-files');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                
+                const files = await response.json();
+                console.log('获取到的文件列表:', files);
+                
+                if (!Array.isArray(files) || files.length === 0) {
+                    hideLoading();
+                    showMessage('没有找到GPS文件', 'warning');
+                    return;
+                }
+                
+                // 获取最新的文件
+                const recentFiles = files
+                    .sort((a, b) => b.localeCompare(a))
+                    .slice(0, 10);
+                    
+                console.log('处理最新的文件:', recentFiles);
+                
+                // 清除现有的轨迹
+                if (window.currentPolyline) {
+                    map.removeOverlay(window.currentPolyline);
+                }
+                
+                // 清除现有的标记点
+                if (window.markers && window.markers.length) {
+                    window.markers.forEach(marker => {
+                        map.removeOverlay(marker);
+                    });
+                }
+                
+                window.markers = [];
+                const points = [];
+                
+                // 遍历每个GPS文件
+                for (const file of recentFiles) {
+                    try {
+                        console.log(`正在处理文件: ${file}`);
+                        const gpsResponse = await fetch(`http://47.115.225.254/app/api/get-gps-file/${encodeURIComponent(file)}`);
+                        
+                        if (!gpsResponse.ok) {
+                            console.warn(`获取文件 ${file} 失败: ${gpsResponse.status}`);
+                            continue;
+                        }
+                        
+                        const gpsDataArray = await gpsResponse.json();
+                        
+                        // 确保数据是数组
+                        if (!Array.isArray(gpsDataArray)) {
+                            console.warn(`文件 ${file} 的数据不是数组格式`);
+                            continue;
+                        }
+                        
+                        console.log(`文件 ${file} 包含 ${gpsDataArray.length} 个GPS点`);
+                        
+                        // 处理每个GPS点
+                        for (const gpsData of gpsDataArray) {
+                            if (!gpsData.lat || !gpsData.lng) {
+                                continue;
+                            }
+                            
+                            const latitude = parseFloat(gpsData.lat);
+                            const longitude = parseFloat(gpsData.lng);
+                            
+                            if (isNaN(longitude) || isNaN(latitude)) {
+                                continue;
+                            }
+                            
+                            try {
+                                // 将GPS坐标(WGS84)转换为百度坐标(BD09)
+                                const baiduPoint = await convertGPSToBaidu(latitude, longitude);
+                                points.push(baiduPoint);
+                                
+                                // 为第一个点和最后一个点添加标记
+                                if (gpsDataArray.indexOf(gpsData) === 0 || gpsDataArray.indexOf(gpsData) === gpsDataArray.length - 1) {
+                                    const marker = new BMapGL.Marker(baiduPoint);
+                                    map.addOverlay(marker);
+                                    window.markers.push(marker);
+                                    
+                                    // 添加信息窗口
+                                    const infoWindow = new BMapGL.InfoWindow(`
+                                        <div style="padding: 10px;">
+                                            <h4 style="margin: 0 0 5px 0;">GPS点位信息</h4>
+                                            <p style="margin: 0;">文件：${file}</p>
+                                            <p style="margin: 5px 0;">时间：${gpsData.time || '未知'}</p>
+                                            <p style="margin: 5px 0;">原始经度：${longitude}</p>
+                                            <p style="margin: 5px 0;">原始纬度：${latitude}</p>
+                                            <p style="margin: 5px 0;">百度经度：${baiduPoint.lng}</p>
+                                            <p style="margin: 5px 0;">百度纬度：${baiduPoint.lat}</p>
+                                            <p style="margin: 5px 0;">类型：${gpsDataArray.indexOf(gpsData) === 0 ? '起点' : '终点'}</p>
+                                        </div>
+                                    `);
+                                    
+                                    marker.addEventListener('click', function() {
+                                        map.openInfoWindow(infoWindow, baiduPoint);
+                                    });
+                                }
+                            } catch (error) {
+                                console.error(`坐标转换失败:`, error);
+                            }
+                        }
+                    } catch (error) {
+                        console.error(`处理文件 ${file} 时出错:`, error);
+                    }
+                }
+                
+                // 创建轨迹线
+                if (points.length > 0) {
+                    const polyline = new BMapGL.Polyline(points, {
+                        strokeColor: '#3498db',
+                        strokeWeight: 5,
+                        strokeOpacity: 0.8
+                    });
+                    
+                    map.addOverlay(polyline);
+                    window.currentPolyline = polyline;
+                    
+                    // 调整地图视野以显示所有点
+                    map.setViewport(points, {
+                        zoomFactor: -1
+                    });
+                    
+                    hideLoading();
+                    showMessage(`已加载 ${points.length} 个GPS点`, 'success');
+                } else {
+                    hideLoading();
+                    showMessage('未能加载任何有效的GPS点', 'warning');
+                }
+            } catch (error) {
+                console.error('加载GPS数据失败:', error);
+                hideLoading();
+                showMessage(`加载GPS数据失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 坐标转换函数 - 将GPS坐标(WGS84)转换为百度坐标(BD09)
+        function convertGPSToBaidu(lat, lng) {
+            // 创建坐标转换对象
+            const convertor = new BMapGL.Convertor();
+            // 创建坐标点数组
+            const point = new BMapGL.Point(lng, lat);
+            const pointArr = [point];
+            
+            // 返回一个 Promise，处理异步转换
+            return new Promise((resolve, reject) => {
+                try {
+                    // 第二个参数：1表示从WGS84转换
+                    // 第三个参数：5表示转换为BD09
+                    convertor.translate(pointArr, 1, 5, (data) => {
+                        if (data.status === 0) {
+                            console.log(`坐标转换成功: (${lat},${lng}) -> (${data.points[0].lat},${data.points[0].lng})`);
+                            resolve(data.points[0]);
+                        } else {
+                            console.error('坐标转换返回错误状态:', data.status);
+                            // 如果转换失败，返回原始坐标点
+                            resolve(point);
+                        }
+                    });
+                } catch (error) {
+                    console.error('坐标转换过程中出错:', error);
+                    // 如果转换过程出错，返回原始坐标点
+                    resolve(point);
+                }
+            });
+        }
+
+        // 显示加载中提示
+        function showLoading(message) {
+            // 如果已存在加载提示，则移除
+            hideLoading();
+            
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'loading-overlay';
+            loadingDiv.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(0, 0, 0, 0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 9999;
+            `;
+            
+            loadingDiv.innerHTML = `
+                <div style="background-color: white; padding: 20px; border-radius: 8px; text-align: center;">
+                    <div style="margin-bottom: 15px;">
+                        <i class="fas fa-spinner fa-spin" style="font-size: 2em; color: #3498db;"></i>
+                    </div>
+                    <div>${message || '加载中...'}</div>
+                </div>
+            `;
+            
+            document.body.appendChild(loadingDiv);
+        }
+
+        // 隐藏加载中提示
+        function hideLoading() {
+            const loadingDiv = document.getElementById('loading-overlay');
+            if (loadingDiv) {
+                document.body.removeChild(loadingDiv);
+            }
+        }
+
+        // 显示消息提示
+        function showMessage(message, type = 'info') {
+            // 如果已存在消息提示，则移除
+            const existingMessage = document.getElementById('message-toast');
+            if (existingMessage) {
+                document.body.removeChild(existingMessage);
+            }
+            
+            // 根据类型设置颜色
+            let backgroundColor;
+            let icon;
+            
+            switch (type) {
+                case 'success':
+                    backgroundColor = '#2ecc71';
+                    icon = 'fa-check-circle';
+                    break;
+                case 'error':
+                    backgroundColor = '#e74c3c';
+                    icon = 'fa-exclamation-circle';
+                    break;
+                case 'warning':
+                    backgroundColor = '#f39c12';
+                    icon = 'fa-exclamation-triangle';
+                    break;
+                default:
+                    backgroundColor = '#3498db';
+                    icon = 'fa-info-circle';
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.id = 'message-toast';
+            messageDiv.style.cssText = `
+                position: fixed;
+                top: 80px;
+                left: 50%;
+                transform: translateX(-50%);
+                background-color: ${backgroundColor};
+                color: white;
+                padding: 12px 20px;
+                border-radius: 4px;
+                z-index: 9999;
+                display: flex;
+                align-items: center;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+                transition: opacity 0.3s, transform 0.3s;
+                opacity: 0;
+            `;
+            
+            messageDiv.innerHTML = `
+                <i class="fas ${icon}" style="margin-right: 10px;"></i>
+                ${message}
+            `;
+            
+            document.body.appendChild(messageDiv);
+            
+            // 显示动画
+            setTimeout(() => {
+                messageDiv.style.opacity = '1';
+            }, 10);
+            
+            // 3秒后自动消失
+            setTimeout(() => {
+                messageDiv.style.opacity = '0';
+                messageDiv.style.transform = 'translateX(-50%) translateY(-20px)';
+                
+                setTimeout(() => {
+                    if (messageDiv.parentNode) {
+                        document.body.removeChild(messageDiv);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // 添加调试函数
+        function debugImageUrl(url) {
+            console.log('图片URL:', url);
+            
+            // 测试图片是否可访问
+            const testImg = new Image();
+            testImg.onload = function() {
+                console.log('图片加载成功:', url);
+            };
+            testImg.onerror = function() {
+                console.error('图片加载失败:', url);
+            };
+            testImg.src = url;
+            
+            return url;
+        }
+
+        // 在页面加载完成后添加调试信息
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('页面加载完成，当前URL:', window.location.href);
+            console.log('服务器基础URL: http://47.115.225.254/app');
+            
+            // 添加全局错误处理
+            window.addEventListener('error', function(event) {
+                if (event.target.tagName === 'IMG') {
+                    console.error('图片加载错误:', event.target.src);
+                    // 可以在这里设置默认图片
+                    event.target.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIGZpbGw9IiNmMWYxZjEiLz48dGV4dCB4PSI1MCIgeT0iNTAiIGZvbnQtc2l6ZT0iMTQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiM5OTkiPuWbvueJh+WKoOi9veWksei0pTwvdGV4dD48L3N2Zz4=';
+                }
+            }, true);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>危险地图监控系统</title>
+    <script type="text/javascript" src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak=dCjUr4Y0ZWMW1qGJoREoOmckfuJeczVp"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2980b9;
+            --danger-color: #e74c3c;
+            --success-color: #2ecc71;
+            --warning-color: #ffbb33;
+            --light-color: #f5f5f5;
+            --dark-color: #333;
+            --gray-color: #95a5a6;
+            --border-radius: 8px;
+            --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --transition: all 0.3s ease;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body, html {
+            height: 100%;
+            font-family: "Microsoft YaHei", sans-serif;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        /* 左侧地图区域 */
+        .map-section {
+            flex: 1;
+            position: relative;
+            height: 100%;
+            border-right: 1px solid #ddd;
+        }
+        
+        .top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 20px;
+        }
+        
+        #map_container {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+        
+        #search_box {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        #search_input {
+            width: 200px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        #search_button {
+            padding: 8px 15px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        #load-gps {
+            padding: 8px 15px;
+            background: var(--success-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        /* 右侧记录区域 */
+        .records-section {
+            width: 400px;
+            height: 100%;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+        
+        .records-header {
+            padding: 15px 20px;
+            background: var(--primary-color);
+            color: white;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .record-list {
+            padding: 15px;
+        }
+        
+        .record-item {
+            background-color: white;
+            border-radius: var(--border-radius);
+            margin-bottom: 15px;
+            box-shadow: var(--box-shadow);
+            overflow: hidden;
+            transition: var(--transition);
+        }
+        
+        .record-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .record-header {
+            padding: 15px 20px;
+            background: linear-gradient(to right, #f8f9fa, #ffffff);
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .record-header .segment-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--dark-color);
+        }
+        
+        .record-header .time-range {
+            color: var(--gray-color);
+            font-size: 0.9rem;
+        }
+        
+        .record-content {
+            all: initial;
+            font-family: inherit;
+            color: inherit;
+        }
+        
+        .record-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            background: #f9f9f9;
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        
+        .record-content.active {
+            max-height: 2000px;
+            padding: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        .danger-types {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .danger-type {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 15px;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        
+        .danger-type:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-2px);
+        }
+        
+        .danger-type.active-type {
+            background-color: var(--danger-color);
+            box-shadow: 0 4px 8px rgba(231, 76, 60, 0.3);
+        }
+        
+        .images-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .image-item {
+            background-color: white;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            transition: var(--transition);
+        }
+        
+        .image-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .image-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .image-name {
+            padding: 10px;
+            font-size: 0.8rem;
+            color: var(--gray-color);
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            margin-left: 8px;
+        }
+        
+        .loading-records {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .loading-records i {
+            font-size: 1.5rem;
+        }
+        
+        .error {
+            background-color: #fff5f5;
+            color: #dc2626;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .toggle-icon {
+            transition: transform 0.3s ease;
+        }
+        
+        /* 清除可能存在的冲突样式 */
+        .record-content {
+            all: initial;
+            font-family: inherit;
+            color: inherit;
+        }
+        
+        /* 重新定义记录内容样式 */
+        .record-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            background: #f9f9f9;
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        
+        .record-content.active {
+            max-height: 2000px;
+            padding: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        /* 确保危险类型和图片容器正确显示 */
+        .danger-types {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .danger-type {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 15px;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        
+        .danger-type:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-2px);
+        }
+        
+        .danger-type.active-type {
+            background-color: var(--danger-color);
+            box-shadow: 0 4px 8px rgba(231, 76, 60, 0.3);
+        }
+        
+        .images-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .map-section {
+                height: 60%;
+                border-right: none;
+                border-bottom: 1px solid #ddd;
+            }
+            
+            .records-section {
+                width: 100%;
+                height: 40%;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .top-bar {
+                flex-wrap: wrap;
+                height: auto;
+                padding: 10px;
+            }
+            
+            #map_container {
+                top: 100px;
+            }
+            
+            .record-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .record-header .time-range {
+                margin-top: 5px;
+            }
+        }
+        
+        /* 标记点信息窗口样式 */
+        .BMapGL_bubble_content {
+            overflow: hidden !important;
+            -ms-overflow-style: none !important;
+            scrollbar-width: none !important;
+        }
+        
+        .BMapGL_bubble_content::-webkit-scrollbar {
+            display: none !important;
+        }
+        
+        .BMapGL_bubble_content > div {
+            overflow: hidden !important;
+        }
+        
+        .record-header {
+            padding: 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .record-header:hover {
+            background: #f5f5f5;
+        }
+        
+        .loading-records {
+            text-align: center;
+            padding: 20px;
+            color: var(--gray-color);
+        }
+        
+        .no-records {
+            text-align: center;
+            padding: 30px 20px;
+            color: var(--gray-color);
+        }
+        
+        .error-message {
+            text-align: center;
+            padding: 20px;
+            color: var(--danger-color);
+            background: #fff5f5;
+            border-radius: var(--border-radius);
+        }
+        
+        /* 记录列表样式 */
+        .record-item {
+            background-color: white;
+            border-radius: var(--border-radius);
+            margin-bottom: 15px;
+            box-shadow: var(--box-shadow);
+            overflow: hidden;
+            transition: var(--transition);
+        }
+        
+        .record-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .record-header {
+            padding: 15px 20px;
+            background: linear-gradient(to right, #f8f9fa, #ffffff);
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .record-header .segment-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--dark-color);
+        }
+        
+        .record-header .time-range {
+            color: var(--gray-color);
+            font-size: 0.9rem;
+        }
+        
+        .record-content {
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        
+        .record-content.active {
+            max-height: 2000px;
+            padding: 20px;
+        }
+        
+        .danger-types {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .danger-type {
+            display: inline-block;
+            padding: 8px 15px;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 0.9rem;
+        }
+        
+        .danger-type:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-2px);
+        }
+        
+        .danger-type.active-type {
+            background-color: var(--danger-color);
+            box-shadow: 0 4px 8px rgba(231, 76, 60, 0.3);
+        }
+        
+        .images-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .image-item {
+            background-color: white;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            transition: var(--transition);
+        }
+        
+        .image-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .image-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .image-name {
+            padding: 10px;
+            font-size: 0.8rem;
+            color: var(--gray-color);
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            margin-left: 8px;
+        }
+        
+        .toggle-icon {
+            transition: transform 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧地图区域 -->
+        <div class="map-section">
+            <div class="top-bar">
+                <div id="search_box">
+                    <input type="text" id="search_input" placeholder="请输入地点">
+                    <button id="search_button">搜索</button>
+                </div>
+                <button id="load-gps" onclick="loadGPSFromOSS()">加载GPS数据</button>
+            </div>
+            <div id="map_container"></div>
+        </div>
+        
+        <!-- 右侧记录区域 -->
+        <div class="records-section">
+            <div class="records-header">
+                <span><i class="fas fa-list"></i> 危险行为记录</span>
+                <span id="recordCount">0 条记录</span>
+            </div>
+            <div id="recordList" class="record-list">
+                <div class="loading">
+                    <i class="fas fa-spinner"></i>
+                    <p>正在加载数据...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 图片查看模态框 -->
+    <div id="imageModal" class="modal">
+        <span class="close-modal" onclick="closeModal()"><i class="fas fa-times"></i></span>
+        <div class="modal-content">
+            <img id="modalImage" src="" alt="大图">
+        </div>
+    </div>
+    
+    <script>
+        // 全局变量
+        let map;
+        let markers = [];
+        let recordsData = [];
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            loadRecords();
+            updateExistingMarkers();
+        });
+        
+        // 初始化地图
+        function initMap() {
+            map = new BMapGL.Map("map_container");
+            
+            // 初始化地图，设置中心点坐标和地图级别
+            const point = new BMapGL.Point(116.404, 39.915); // 默认北京
+            map.centerAndZoom(point, 15);
+            
+            // 开启鼠标滚轮缩放
+            map.enableScrollWheelZoom(true);
+            
+            // 添加地图控件
+            map.addControl(new BMapGL.ScaleControl());
+            map.addControl(new BMapGL.ZoomControl());
+            map.addControl(new BMapGL.LocationControl());
+            
+            // 加载保存的标记点
+            loadMarkers();
+            
+            // 添加搜索功能
+            document.getElementById('search_button').addEventListener('click', function() {
+                searchLocation();
+            });
+            
+            document.getElementById('search_input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    searchLocation();
+                }
+            });
+        }
+        
+        // 搜索位置
+        function searchLocation() {
+            const keyword = document.getElementById('search_input').value.trim();
+            if (!keyword) return;
+            
+            // 创建地址解析器实例
+            const myGeo = new BMapGL.Geocoder();
+            
+            // 将地址解析结果显示在地图上，并调整地图视野
+            myGeo.getPoint(keyword, function(point) {
+                if (point) {
+                    map.centerAndZoom(point, 16);
+                    map.addOverlay(new BMapGL.Marker(point));
+                } else {
+                    alert("未找到该地址");
+                }
+            }, "全国");
+        }
+        
+        // 自定义红色标记点图标 - 使用更明显的红色圆点
+        function getMarkerIcon(type) {
+            // 创建自定义图标 - 使用更大更明显的红色图标
+            const size = new BMapGL.Size(30, 30); // 更大的尺寸
+            const icon = new BMapGL.Icon(
+                // 使用自定义红色圆点图片URL
+                'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgdmlld0JveD0iMCAwIDMwIDMwIj48Y2lyY2xlIGN4PSIxNSIgY3k9IjE1IiByPSIxMiIgZmlsbD0iI2U3NGMzYyIgc3Ryb2tlPSIjYzAzOTJiIiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=',
+                size,
+                {
+                    // 设置图标的锚点为中心点
+                    anchor: new BMapGL.Size(15, 15),
+                    // 设置图标的大小
+                    imageSize: size
+                }
+            );
+            
+            return icon;
+        }
+        
+        // 如果已有标记点，更新它们的图标
+        function updateExistingMarkers() {
+            if (markers && markers.length > 0) {
+                markers.forEach(markerInfo => {
+                    if (markerInfo.marker) {
+                        markerInfo.marker.setIcon(getMarkerIcon('danger'));
+                    }
+                });
+            }
+        }
+        
+        // 保存标记点到本地存储
+        function saveMarkers() {
+            const markersData = markers.map(info => ({
+                time: info.time,
+                lng: info.lng,
+                lat: info.lat,
+                type: info.type,
+                note: info.note
+            }));
+            localStorage.setItem('mapMarkers', JSON.stringify(markersData));
+        }
+        
+        // 加载保存的标记点
+        function loadMarkers() {
+            const savedData = localStorage.getItem('mapMarkers');
+            if (savedData) {
+                const markersData = JSON.parse(savedData);
+                markersData.forEach(data => {
+                    const marker = new BMapGL.Marker(
+                        new BMapGL.Point(data.lng, data.lat),
+                        {
+                            icon: getMarkerIcon(data.type)
+                        }
+                    );
+                    map.addOverlay(marker);
+                    
+                    // 创建信息窗口内容
+                    const content = `
+                        <div style="padding:10px;width:200px;text-align:center;overflow:hidden;">
+                            <div style="font-size:14px;margin-bottom:5px;">
+                                <strong>${getTypeName(data.type)}位置</strong>
+                            </div>
+                            <div style="font-size:12px;color:#666;">
+                                <p style="margin:5px 0;">经度: ${data.lng.toFixed(6)}</p>
+                                <p style="margin:5px 0;">纬度: ${data.lat.toFixed(6)}</p>
+                                <p style="margin:5px 0;">时间: ${formatDate(data.time)}</p>
+                                ${data.note ? `<p style="margin:5px 0;word-break:break-all;">备注: ${data.note}</p>` : ''}
+                            </div>
+                        </div>
+                    `;
+                    
+                    // 创建信息窗口
+                    const infoWindow = new BMapGL.InfoWindow(content, {
+                        width: 200,
+                        height: 150,
+                        enableMessage: false
+                    });
+                    
+                    // 添加点击事件
+                    marker.addEventListener('click', function() {
+                        map.openInfoWindow(infoWindow, marker.getPosition());
+                        
+                        // 移除滚动条
+                        setTimeout(() => {
+                            if (document.querySelector('.BMapGL_bubble_content')) {
+                                const style = document.createElement('style');
+                                style.textContent = `
+                                    .BMapGL_bubble_content::-webkit-scrollbar {
+                                        display: none !important;
+                                    }
+                                    .BMapGL_bubble_content {
+                                        overflow: hidden !important;
+                                        -ms-overflow-style: none !important;
+                                        scrollbar-width: none !important;
+                                    }
+                                `;
+                                document.head.appendChild(style);
+                            }
+                        }, 10);
+                    });
+                    
+                    // 添加右键点击事件（删除标记）
+                    marker.addEventListener('rightclick', function(e) {
+                        if (confirm('是否删除该标记点？')) {
+                            map.removeOverlay(marker);
+                            markers = markers.filter(m => m.marker !== marker);
+                            saveMarkers();
+                        }
+                        
+                        // 阻止事件冒泡
+                        if (e.domEvent) {
+                            e.domEvent.stopPropagation();
+                        }
+                    });
+                    
+                    markers.push({
+                        ...data,
+                        marker: marker
+                    });
+                });
+            }
+        }
+        
+        // 获取类型中文名
+        function getTypeName(type) {
+            const types = {
+                'danger': '危险',
+                'warning': '注意',
+                'safe': '安全'
+            };
+            return types[type] || '未知';
+        }
+        
+        // 日期格式化
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+        
+        // 坐标转换函数
+        function convertGPSToBaidu(lat, lng) {
+            // 创建坐标转换对象
+            const convertor = new BMapGL.Convertor();
+            // 创建坐标点数组
+            const point = new BMapGL.Point(lng, lat);
+            const pointArr = [point];
+            
+            // 返回一个 Promise，处理异步转换
+            return new Promise((resolve, reject) => {
+                try {
+                    convertor.translate(pointArr, 1, 5, (data) => {
+                        if (data.status === 0) {
+                            resolve(data.points[0]);
+                        } else {
+                            console.error('坐标转换返回错误状态:', data.status);
+                            // 如果转换失败，返回原始坐标点
+                            resolve(point);
+                        }
+                    });
+                } catch (error) {
+                    console.error('坐标转换过程中出错:', error);
+                    // 如果转换过程出错，返回原始坐标点
+                    resolve(point);
+                }
+            });
+        }
+        
+        // 从OSS加载GPS数据 - 确保标记点可见
+        async function loadGPSFromOSS() {
+            try {
+                // 清除所有现有的标记点
+                markers.forEach(marker => {
+                    map.removeOverlay(marker.marker);
+                });
+                markers = []; // 清空数组
+                
+                // 清除本地存储
+                localStorage.removeItem('mapMarkers');
+                
+                // 发送请求到后端获取GPS文件列表
+                console.log('正在获取GPS文件列表...');
+                
+                // 修正API路径
+                const response = await fetch('http://47.115.225.254/app/api/list-gps-files');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                
+                const files = await response.json();
+                console.log('获取到的文件列表:', files);
+                
+                if (!Array.isArray(files) || files.length === 0) {
+                    throw new Error('没有找到GPS文件');
+                }
+                
+                // 获取最新的10个文件
+                const recentFiles = files
+                    .sort((a, b) => b.localeCompare(a))
+                    .slice(0, 10);
+                    
+                console.log('处理最新的文件:', recentFiles);
+                
+                // 遍历每个GPS文件
+                for (const file of recentFiles) {
+                    try {
+                        console.log(`正在处理文件: ${file}`);
+                        
+                        // 修正API路径
+                        const gpsResponse = await fetch(`http://47.115.225.254/app/api/get-gps-file/${encodeURIComponent(file)}`);
+                        
+                        if (!gpsResponse.ok) {
+                            throw new Error(`HTTP error! status: ${gpsResponse.status}`);
+                        }
+                        
+                        const gpsDataArray = await gpsResponse.json();
+                        
+                        // 确保数据是数组
+                        if (!Array.isArray(gpsDataArray)) {
+                            console.warn(`文件 ${file} 的数据不是数组格式`);
+                            continue;
+                        }
+                        
+                        // 检查数组是否为空
+                        if (gpsDataArray.length === 0) {
+                            console.warn(`文件 ${file} 不包含任何GPS点`);
+                            continue;
+                        }
+                        
+                        console.log(`文件 ${file} 包含 ${gpsDataArray.length} 个GPS点`);
+                        
+                        // 只使用数组中的第一个点
+                        const gpsData = gpsDataArray[0];
+                        console.log(`文件 ${file} 的GPS数据:`, gpsData);
+                        
+                        // 注意：数据中的字段名是 lat 和 lng
+                        if (!gpsData.lat || !gpsData.lng) {
+                            console.warn(`文件 ${file} 中的GPS数据无效:`, gpsData);
+                            continue;
+                        }
+                        
+                        const latitude = parseFloat(gpsData.lat);
+                        const longitude = parseFloat(gpsData.lng);
+                        
+                        if (isNaN(longitude) || isNaN(latitude)) {
+                            console.warn(`文件 ${file} 中的经纬度无法转换为数字:`, {
+                                longitude: gpsData.lng,
+                                latitude: gpsData.lat
+                            });
+                            continue;
+                        }
+                        
+                        try {
+                            // 转换坐标
+                            console.log(`开始转换坐标: ${latitude}, ${longitude}`);
+                            const baiduPoint = await convertGPSToBaidu(latitude, longitude);
+                            console.log(`坐标转换成功: ${baiduPoint.lng}, ${baiduPoint.lat}`);
+                            
+                            // 创建标记点 - 使用红色图标
+                            const icon = getMarkerIcon('danger');
+                            
+                            // 创建标记点
+                            const marker = new BMapGL.Marker(baiduPoint, {
+                                icon: icon
+                            });
+                            
+                            // 添加点击事件显示信息窗口
+                            const infoWindow = new BMapGL.InfoWindow(`
+                                <div style="padding: 10px;">
+                                    <h4 style="margin: 0 0 5px 0;">GPS点位信息</h4>
+                                    <p style="margin: 0;">文件：${file}</p>
+                                    <p style="margin: 5px 0;">时间：${gpsData.time || '未知'}</p>
+                                    <p style="margin: 5px 0;">原始经度：${longitude}</p>
+                                    <p style="margin: 5px 0;">原始纬度：${latitude}</p>
+                                    <p style="margin: 5px 0;">转换后经度：${baiduPoint.lng}</p>
+                                    <p style="margin: 5px 0;">转换后纬度：${baiduPoint.lat}</p>
+                                </div>
+                            `);
+                            
+                            marker.addEventListener('click', function() {
+                                map.openInfoWindow(infoWindow, baiduPoint);
+                            });
+                            
+                            // 添加到地图
+                            map.addOverlay(marker);
+                            
+                            // 添加到markers数组
+                            const markerInfo = {
+                                time: gpsData.time || new Date().toLocaleString(),
+                                lng: baiduPoint.lng,
+                                lat: baiduPoint.lat,
+                                type: 'danger',
+                                marker: marker,
+                                note: `从GPS文件 ${file} 导入`
+                            };
+                            
+                            markers.push(markerInfo);
+                            console.log(`成功添加标记点: ${file}, 坐标: ${baiduPoint.lng}, ${baiduPoint.lat}`);
+                        } catch (error) {
+                            console.error(`坐标转换失败 ${file}:`, error);
+                        }
+                    } catch (error) {
+                        console.error(`处理文件 ${file} 时出错:`, error);
+                    }
+                }
+                
+                // 保存标记点
+                saveMarkers();
+                
+                // 调整地图视野以显示所有标记点
+                if (markers.length > 0) {
+                    const points = markers.map(m => new BMapGL.Point(m.lng, m.lat));
+                    map.setViewport(points, {
+                        zoomFactor: -1
+                    });
+                    console.log(`已加载 ${markers.length} 个GPS点位置，坐标:`, points);
+                    alert(`已加载最新的 ${markers.length} 个GPS点位置`);
+                } else {
+                    alert('未能加载任何有效的GPS点位置，请检查控制台了解详细信息');
+                }
+            } catch (error) {
+                console.error('加载GPS数据失败:', error);
+                alert(`加载GPS数据失败: ${error.message}`);
+            }
+        }
+        
+        // 切换记录展开/折叠
+        function toggleRecord(recordIndex) {
+            console.log(`切换记录 ${recordIndex}`);
+            
+            const contentElement = document.getElementById(`record-content-${recordIndex}`);
+            const iconElement = document.getElementById(`toggle-icon-${recordIndex}`);
+            
+            if (!contentElement) {
+                console.error(`找不到记录内容元素: record-content-${recordIndex}`);
+                return;
+            }
+            
+            // 强制重新计算样式
+            void contentElement.offsetWidth;
+            
+            // 切换当前记录的展开状态
+            contentElement.classList.toggle('active');
+            
+            // 更新图标
+            if (iconElement) {
+                if (contentElement.classList.contains('active')) {
+                    iconElement.classList.remove('fa-chevron-down');
+                    iconElement.classList.add('fa-chevron-up');
+                } else {
+                    iconElement.classList.remove('fa-chevron-up');
+                    iconElement.classList.add('fa-chevron-down');
+                }
+            }
+            
+            console.log(`记录 ${recordIndex} 状态: ${contentElement.classList.contains('active') ? '展开' : '折叠'}`);
+        }
+        
+        // 加载危险行为记录
+        async function loadRecords() {
+            const recordListElement = document.getElementById('recordList');
+            
+            if (!recordListElement) {
+                console.error('找不到记录列表元素');
+                return;
+            }
+            
+            try {
+                recordListElement.innerHTML = `
+                    <div class="loading-records">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <p>正在加载数据...</p>
+                    </div>
+                `;
+                
+                const response = await fetch('http://47.115.225.254/app/danger-records');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.records && data.records.length > 0) {
+                    // 保存记录数据到全局变量
+                    window.recordsData = data.records;
+                    
+                    // 更新记录数量
+                    const recordCountElement = document.getElementById('recordCount');
+                    if (recordCountElement) {
+                        recordCountElement.textContent = `${data.records.length} 条记录`;
+                    }
+                    
+                    // 生成记录HTML
+                    let html = '';
+                    
+                    data.records.forEach((record, index) => {
+                        html += `
+                            <div class="record-item">
+                                <div class="record-header" onclick="toggleRecord(${index})">
+                                    <div class="segment-name">
+                                        <i class="fas fa-road"></i> ${record.segmentName || '未知路段'}
+                                        <span class="badge">${record.dangerTypes ? record.dangerTypes.length : 0} 种危险行为</span>
+                                    </div>
+                                    <div class="time-range">
+                                        <i class="far fa-clock"></i> ${record.timeRange || '全天监控'}
+                                        <i class="fas fa-chevron-down toggle-icon" id="toggle-icon-${index}"></i>
+                                    </div>
+                                </div>
+                                <div class="record-content" id="record-content-${index}">
+                                    <div class="danger-types" id="dangerTypes-${index}">
+                                        ${record.dangerTypes ? record.dangerTypes.map(type => 
+                                            `<div class="danger-type" onclick="showImages(event, ${index}, '${type}')">
+                                                <i class="fas fa-exclamation-circle"></i> ${type}
+                                            </div>`
+                                        ).join('') : '无危险行为类型'}
+                                    </div>
+                                    <div class="images-container" id="images-${index}"></div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    recordListElement.innerHTML = html;
+                } else {
+                    recordListElement.innerHTML = `
+                        <div class="no-records">
+                            <i class="far fa-folder-open"></i>
+                            <p>没有找到记录</p>
+                        </div>
+                    `;
+                    const recordCountElement = document.getElementById('recordCount');
+                    if (recordCountElement) {
+                        recordCountElement.textContent = '0 条记录';
+                    }
+                }
+            } catch (error) {
+                console.error('加载记录失败:', error);
+                recordListElement.innerHTML = `
+                    <div class="error">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <p>加载记录失败: ${error.message || error}</p>
+                        <p>请检查网络连接或联系管理员</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // 显示图片
+        function showImages(event, recordIndex, dangerType) {
+            event.stopPropagation(); // 阻止事件冒泡
+            
+            const imagesElement = document.getElementById(`images-${recordIndex}`);
+            if (!imagesElement) {
+                console.error(`找不到图片容器元素: images-${recordIndex}`);
+                return;
+            }
+            
+            const record = window.recordsData[recordIndex];
+            if (!record) {
+                console.error(`找不到记录数据: ${recordIndex}`);
+                return;
+            }
+            
+            // 移除所有类型的活跃状态
+            const allTypes = document.querySelectorAll(`#dangerTypes-${recordIndex} .danger-type`);
+            allTypes.forEach(element => {
+                element.classList.remove('active-type');
+            });
+            
+            // 设置当前类型为活跃状态
+            event.currentTarget.classList.add('active-type');
+            
+            // 显示该类型的图片
+            if (record.dangerTypeImages && record.dangerTypeImages[dangerType]) {
+                const images = record.dangerTypeImages[dangerType];
+                
+                if (images.length > 0) {
+                    let html = '';
+                    
+                    images.forEach(image => {
+                        // 修改图片URL，确保使用完整路径
+                        let imageUrl = image.url;
+                        
+                        // 如果URL不是以http开头，添加基础URL
+                        if (imageUrl && !imageUrl.startsWith('http')) {
+                            imageUrl = `http://47.115.225.254/app${imageUrl}`;
+                        }
+                        
+                        html += `
+                            <div class="image-item">
+                                <img src="${imageUrl}" alt="${image.name}" onclick="showModal('${imageUrl}')">
+                                <div class="image-name">${image.name}</div>
+                            </div>
+                        `;
+                    });
+                    
+                    imagesElement.innerHTML = html;
+                } else {
+                    imagesElement.innerHTML = `
+                        <div class="no-images">
+                            <i class="far fa-images"></i>
+                            <p>该类型没有图片</p>
+                        </div>
+                    `;
+                }
+            } else {
+                imagesElement.innerHTML = `
+                    <div class="no-images">
+                        <i class="far fa-images"></i>
+                        <p>该类型没有图片</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // 显示大图模态框
+        function showModal(imageSrc) {
+            const modal = document.getElementById('imageModal');
+            const modalImage = document.getElementById('modalImage');
+            
+            // 确保图片URL是完整的
+            if (imageSrc && !imageSrc.startsWith('http')) {
+                imageSrc = `http://47.115.225.254/app${imageSrc}`;
+            }
+            
+            modalImage.src = imageSrc;
+            modal.style.display = 'block';
+        }
+        
+        // 关闭模态框
+        function closeModal() {
+            const modal = document.getElementById('imageModal');
+            modal.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
